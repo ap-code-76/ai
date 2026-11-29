@@ -53,7 +53,7 @@ function createServer() {
                         headers: {
                             Authorization: `Bearer ${token}`,
                         },
-                        redirect: "error",
+                        redirect: "manual",
                     },
                 );
 
