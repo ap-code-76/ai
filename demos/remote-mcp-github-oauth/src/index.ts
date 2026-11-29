@@ -47,8 +47,10 @@ function createServer() {
                     };
                 }
 
-                const response = await fetch(
-                    "https://garmin-training.arno-pae.workers.dev/",
+	const response = await (env as Env & {
+    GARMIN_SERVICE: Fetcher
+}).GARMIN_SERVICE.fetch(
+    "https://garmin-training.arno-pae.workers.dev/",
                     {
                         headers: {
                             Authorization: `Bearer ${token}`,
