@@ -4,6 +4,7 @@ import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { GitHubHandler } from "./github-handler";
+import { z } from "zod";
 
 type Props = {
     login: string;
@@ -79,7 +80,64 @@ function createServer() {
         );
     }
 
-    return server;
+  
+if (props?.login.toLowerCase() === "ap-code-76") {
+    server.registerTool(
+        "get_daily_health",
+        {
+            description: "Retrieve daily recovery data including HRV, resting heart rate, sleep, stress and Body Battery for up to 30 days.",
+            inputSchema: z.object({
+                startDate: z.string().describe("Start date YYYY-MM-DD"),
+                endDate: z.string().describe("End date YYYY-MM-DD"),
+            }),
+            annotations: {
+                readOnlyHint: true,
+                destructiveHint: false,
+                openWorldHint: true,
+            },
+        },
+        async ({ startDate, endDate }) => {
+            const bindings = env as Env & {
+                GARMIN_SERVICE: Fetcher;
+                ACCESS_TOKEN: string;
+            };
+
+            const url = new URL(
+                "https://garmin-training.arno-pae.workers.dev/daily-health"
+            );
+            url.searchParams.set("startDate", startDate);
+            url.searchParams.set("endDate", endDate);
+
+            const response = await bindings.GARMIN_SERVICE.fetch(
+                url.toString(),
+                {
+                    headers: {
+                        Authorization: `Bearer ${bindings.ACCESS_TOKEN}`,
+                    },
+                    redirect: "manual",
+                }
+            );
+
+            if (!response.ok) {
+                return {
+                    isError: true,
+                    content: [{
+                        type: "text",
+                        text: `Garmin request failed: ${response.status}`,
+                    }],
+                };
+            }
+
+            return {
+                content: [{
+                    type: "text",
+                    text: await response.text(),
+                }],
+            };
+        },
+    );
+}  
+	return server;
 }
 
 const mcpHandler = createMcpHandler(createServer);
