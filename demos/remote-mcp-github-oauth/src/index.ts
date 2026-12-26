@@ -137,6 +137,63 @@ if (props?.login.toLowerCase() === "ap-code-76") {
         },
     );
 }  
+	
+if (props?.login.toLowerCase() === "ap-code-76") {
+    server.registerTool(
+        "get_activity_history",
+        {
+            description: "Retrieve training activities for a date range of up to 366 days. Returns 50 activities per page. Use nextOffset to retrieve subsequent pages until it is null.",
+            inputSchema: z.object({
+                startDate: z.string().describe("Start date YYYY-MM-DD"),
+                endDate: z.string().describe("End date YYYY-MM-DD"),
+                offset: z.number().int().min(0).default(0),
+                sport: z.string().optional().describe("Optional Garmin activity type, e.g. running or cycling"),
+            }),
+            annotations: {
+                readOnlyHint: true,
+                destructiveHint: false,
+                openWorldHint: true,
+            },
+        },
+        async ({ startDate, endDate, offset, sport }) => {
+            const bindings = env as Env & {
+                GARMIN_SERVICE: Fetcher;
+                ACCESS_TOKEN: string;
+            };
+
+            const url = new URL(
+                "https://garmin-training.arno-pae.workers.dev/activity-history"
+            );
+
+            url.searchParams.set("startDate", startDate);
+            url.searchParams.set("endDate", endDate);
+            url.searchParams.set("offset", String(offset));
+
+            if (sport) {
+                url.searchParams.set("sport", sport);
+            }
+
+            const response = await bindings.GARMIN_SERVICE.fetch(
+                url.toString(),
+                {
+                    headers: {
+                        Authorization: `Bearer ${bindings.ACCESS_TOKEN}`,
+                    },
+                    redirect: "manual",
+                }
+            );
+
+            return {
+                isError: !response.ok,
+                content: [{
+                    type: "text",
+                    text: await response.text(),
+                }],
+            };
+        },
+    );
+}
+
 	return server;
 }
 
